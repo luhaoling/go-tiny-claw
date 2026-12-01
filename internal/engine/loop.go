@@ -1,6 +1,7 @@
 package engine
 
 import (
+	ctxpkg "AgentHarnes/internal/context"
 	"AgentHarnes/internal/provider"
 	"AgentHarnes/internal/schema"
 	"AgentHarnes/internal/tools"
@@ -17,6 +18,7 @@ type AgentEngine struct {
 	// workDir (工作区)：借鉴 OpenClaw 的理念，Agent 必须有一个明确的物理边界
 	WorkDir        string
 	EnableThinking bool // 慢思考开关
+	composer       *ctxpkg.PromptComposer
 }
 
 func NewAgentEngine(p provider.LLMProvider, r tools.Registry, workDir string, enableThinking bool) *AgentEngine {
@@ -25,24 +27,20 @@ func NewAgentEngine(p provider.LLMProvider, r tools.Registry, workDir string, en
 		registry:       r,
 		WorkDir:        workDir,
 		EnableThinking: enableThinking,
+		composer:       ctxpkg.NewPromptComposer(workDir),
 	}
 }
 
 // Run 启动 Agent 的生命周期
 func (e *AgentEngine) Run(ctx context.Context, userPrompt string, reporter Reporter) error {
 	log.Printf("[Engine] 引擎启动，锁定工作区: %s\n", e.WorkDir)
-
 	// 1. 初始化会话的 Context （上下文内存）
 	// 在真实的场景中，这里会由动态 Prompt 组装器加载 AGENT.md。
+	systemMsg := e.composer.Build()
+
 	contextHistory := []schema.Message{
-		{
-			Role:    schema.RoleSystem,
-			Content: "You are go-tiny-claw, an expert coding assistant. You have full access to tools in the workspace.",
-		},
-		{
-			Role:    schema.RoleUser,
-			Content: userPrompt,
-		},
+		systemMsg, // 注入动态组装的内核、AGENT.md 和 Skills
+		{Role: schema.RoleUser, Content: userPrompt},
 	}
 	turnCount := 0
 
