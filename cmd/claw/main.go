@@ -43,7 +43,7 @@ func main() {
 		handler(w, r)
 	})
 
-	port := ":48080"
+	port := ":48081"
 
 	log.Printf("🚀 go-tiny-claw 飞书服务端已启动，正在监听 %s 端口\n", port)
 	err := http.ListenAndServe(port, nil)
