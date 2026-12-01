@@ -2,12 +2,10 @@ package main
 
 import (
 	"AgentHarnes/internal/engine"
-	"AgentHarnes/internal/feishu"
 	"AgentHarnes/internal/provider"
 	"AgentHarnes/internal/tools"
-	"github.com/larksuite/oapi-sdk-go/v3/core/httpserverext"
+	"context"
 	"log"
-	"net/http"
 	"os"
 )
 
@@ -17,6 +15,7 @@ func main() {
 	}
 	// 1. 获取工作区物理边界
 	workdir, _ := os.Getwd()
+	workdir += "/workspace"
 
 	// 2. 初始化真实的 Provider 大脑(指向智谱）
 	llmProvider := provider.NewZhipuOpenAIProvider("glm-4.5-air")
@@ -32,24 +31,31 @@ func main() {
 
 	// 5. 实例化并运行引擎，关闭 EnableThinking =true 开启慢思考模式
 	eng := engine.NewAgentEngine(llmProvider, registry, workdir, true)
+	reporter := engine.NewTerminalReporter()
 
-	// 6. 初始化飞书 bot 调度器
-	bot := feishu.NewFeishuBot(eng)
-	handler := httpserverext.NewEventHandlerFunc(bot.GetEnentDispatcher())
-
-	// 7. 注册路由并启动 HTTP 服务
-	http.HandleFunc("/webhook/event", func(w http.ResponseWriter, r *http.Request) {
-		log.Printf("[HTTP] 收到飞书回调请求: method=%s path=%s remote=%s", r.Method, r.URL.Path, r.RemoteAddr)
-		handler(w, r)
-	})
-
-	port := ":48081"
-
-	log.Printf("🚀 go-tiny-claw 飞书服务端已启动，正在监听 %s 端口\n", port)
-	err := http.ListenAndServe(port, nil)
+	prompt := `我需要在当前目录下新建一个 ping.go，提供一个简单的 http ping 接口。 写完之后，帮我把代码用 git 提交一下。`
+	err := eng.Run(context.Background(), prompt, reporter)
 	if err != nil {
-		log.Fatal("服务器启动失败:%v", err)
+		log.Fatalf("引擎运行崩溃:%v", err)
 	}
+
+	//// 6. 初始化飞书 bot 调度器
+	//bot := feishu.NewFeishuBot(eng)
+	//handler := httpserverext.NewEventHandlerFunc(bot.GetEnentDispatcher())
+	//
+	//// 7. 注册路由并启动 HTTP 服务
+	//http.HandleFunc("/webhook/event", func(w http.ResponseWriter, r *http.Request) {
+	//	log.Printf("[HTTP] 收到飞书回调请求: method=%s path=%s remote=%s", r.Method, r.URL.Path, r.RemoteAddr)
+	//	handler(w, r)
+	//})
+	//
+	//port := ":48081"
+	//
+	//log.Printf("🚀 go-tiny-claw 飞书服务端已启动，正在监听 %s 端口\n", port)
+	//err := http.ListenAndServe(port, nil)
+	//if err != nil {
+	//	log.Fatal("服务器启动失败:%v", err)
+	//}
 
 }
 
